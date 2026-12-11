@@ -37,6 +37,7 @@ baton resources
 
 `baton-incident-io` will pull down information about the following resources:
 - Users
+- Teams and their direct user memberships when a team members attribute ID is configured. See the [connector setup guide](docs/connector.mdx#enable-team-memberships-optional).
 
 # Contributing, Support and Issues
 

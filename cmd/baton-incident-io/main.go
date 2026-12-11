@@ -25,7 +25,7 @@ func main() {
 		version,
 		config.Config,
 		getConnector,
-		connectorrunner.WithDefaultCapabilitiesConnectorBuilderV2(&connector.IncidentIo{}),
+		connectorrunner.WithDefaultCapabilitiesConnectorBuilderV2(&connector.IncidentIo{TeamMembersAttributeID: "members"}),
 	)
 }
 
@@ -45,5 +45,6 @@ func getConnector(ctx context.Context, cfg *config.IncidentIo, opts *cli.Connect
 		return nil, nil, err
 	}
 
+	cb.TeamMembersAttributeID = cfg.TeamMembersAttributeId
 	return cb, nil, nil
 }

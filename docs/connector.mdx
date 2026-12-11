@@ -1,8 +1,8 @@
 ---
 title: "Set up an Incident.io connector"
 og:title: "Set up an Incident.io connector"
-description: "C1 provides identity governance for Incident.io. Integrate your Incident.io instance with C1 for unified visibility and governance over user access."
-og:description: "C1 provides identity governance for Incident.io. Integrate your Incident.io instance with C1 for unified visibility and governance over user access."
+description: "C1 provides identity governance and just-in-time provisioning for Incident.io. Integrate your Incident.io instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision access."
+og:description: "C1 provides identity governance and just-in-time provisioning for Incident.io. Integrate your Incident.io instance with C1 to run user access reviews (UARs), enable just-in-time access requests, and automatically provision and deprovision access."
 sidebarTitle: "Incident.io"
 ---
 
@@ -11,12 +11,13 @@ sidebarTitle: "Incident.io"
 | Resource | Sync | Provision |
 | :--- | :--- | :--- |
 | Accounts | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |
+| Team memberships (optional) | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |
 | Schedules | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |
 | Base roles | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  |
 | Custom roles | <Icon icon="square-check" iconType="solid"  color="#c937ae"/> |  | 
 
 <Note>
-**Account entitlements.** Accounts carry no entitlements of their own — a user's access is expressed as grants against Base roles and Custom roles. When both are excluded from the sync, the connector skips the account grant pass as well, since the roles those grants point at wouldn't be present.
+**Account entitlements.** The account sync reports grants for Base roles and Custom roles. If you exclude both role types, the connector skips the account grant pass. Team membership grants are synced separately when both Teams and Accounts are included.
 </Note>
 
 ## Gather Incident.io credentials 
@@ -33,11 +34,22 @@ In Incident.io, navigate to your account and click **API Keys**.
 Generate a new API key, giving it the **View data** and **Read schedules** permissions.
 </Step>
 <Step>
+For team membership sync, also grant **View catalog**. For grants and revocations, add **Manage team memberships**. [Incident.io API key permissions](https://docs.incident.io/admin/api-keys#catalog-and-teams)
+</Step>
+<Step>
 Carefully copy and save the API key.
 </Step>
 </Steps> 
 
 **Done.** Next, move on to the connector configuration instructions. 
+
+### Enable team memberships (optional)
+
+In Incident.io **Settings** > **Teams**, identify the Catalog attribute configured as the source of team members. Look up its attribute ID in the Team catalog type schema. Configure **Team members attribute ID** with that ID (for example, `members`). For self-hosted connectors, set `BATON_TEAM_MEMBERS_ATTRIBUTE_ID` and enable `BATON_PROVISIONING=true` to allow grants and revocations.
+
+Use an editable Team catalog type with a directly writable list of User references. Before writing, the connector checks that the User catalog schema links back to the configured members attribute. For a team roster sourced from an identity provider or a derived attribute, manage membership in its source system.
+
+Run a single writer for each roster. The Catalog API replaces the whole member list, so simultaneous edits by another connector instance or integration can overwrite each other.
 
 ## Configure the Incident.io connector
 
