@@ -22,6 +22,7 @@ func (d *IncidentIo) ResourceSyncers(ctx context.Context) []connectorbuilder.Res
 	return []connectorbuilder.ResourceSyncerV2{
 		NewUserBuilder(d.apiClient, d.skipBaseRoleResourceType, d.skipCustomRoleResourceType),
 		NewScheduleBuilder(d.apiClient),
+		NewTeamBuilder(d.apiClient),
 		NewBaseRoleBuilder(d.apiClient),
 		NewCustomRoleBuilder(d.apiClient),
 	}
@@ -37,7 +38,7 @@ func (d *IncidentIo) Asset(ctx context.Context, asset *v2.AssetRef) (string, io.
 func (d *IncidentIo) Metadata(ctx context.Context) (*v2.ConnectorMetadata, error) {
 	return &v2.ConnectorMetadata{
 		DisplayName: "Incidents.io connector",
-		Description: "sync users and schedules from incidents.io",
+		Description: "sync users, schedules and teams from incidents.io, and provision team membership",
 	}, nil
 }
 
