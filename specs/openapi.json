@@ -1,14 +1,13 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "incident.io API V2 (baton-incident-io connector surface)",
+    "title": "incident.io API (baton-incident-io connector surface)",
     "version": "1.0.0",
-    "description": "Describes only the endpoints baton-incident-io calls. Scope is derived from pkg/client/client.go; response shapes are derived from the structs in pkg/client/model.go and settled against incident.io's published OpenAPI 3.0 document at https://api.incident.io/v1/openapiV3.json (accessed 2026-09-29), which covers the V2 endpoints despite the v1 path.\n\nOnly the properties the connector's structs declare are modelled. incident.io's document describes many more per resource -- UserWithRolesV2 alone adds is_active, seats, slack_user_id and the deprecated role field, and ScheduleV2 adds timezone, team_ids, permalink, created_at, updated_at, annotations, next_shifts and holidays_public_config. The omissions are deliberate -- spec scope is connector scope.\n\nPaths are written relative to the connector's own base, which is the constant baseDomain = \"https://api.incident.io/v2\" in pkg/client/client.go, with segments appended by url.JoinPath. incident.io's own document instead uses https://api.incident.io as the server and spells these paths /v2/users, /v2/users/{id} and /v2/schedules; the two are equivalent.\n\nAuth: an incident.io API key sent as `Authorization: Bearer` by uhttp.WithBearerToken. The connector sets Content-Type and Accept to application/json on every request, including the GETs.\n\nPagination: cursor-based. The connector sends `page_size` (its own default of 100 when the caller passes 0) and `after`, then replays `pagination_meta.after` from the response as the next `after`. `after` is omitted entirely when empty, so the first request carries only `page_size`. An empty `after` in the response ends the sync."
+    "description": "Documents the incident.io endpoints and fields used by baton-incident-io. The v2 operations are based on the incident.io OpenAPI document at https://api.incident.io/v1/openapiV3.json (accessed 2026-09-29). The v3 operations link to their published specifications (accessed 2026-12-11).\n\nAuth: an incident.io API key sent as `Authorization: Bearer` by uhttp.WithBearerToken. The connector sets Content-Type and Accept to application/json on every request, including the GETs.\n\nThe user, schedule, and team lists use cursor-based pagination. The connector sends `page_size` (its own default of 100 when the caller passes 0) and `after`, then replays `pagination_meta.after` from the response as the next `after`. `after` is omitted entirely when empty, so the first request carries only `page_size`. An empty `after` in the response ends the sync."
   },
   "servers": [
     {
-      "url": "https://api.incident.io/v2",
-      "description": "Hardcoded as baseDomain in pkg/client/client.go. The connector exposes no override for it."
+      "url": "https://api.incident.io"
     }
   ],
   "security": [
@@ -24,10 +23,18 @@
     {
       "name": "Schedules",
       "description": "On-call schedules, their rotations, and their current shifts."
+    },
+    {
+      "name": "Teams",
+      "description": "Teams and their members."
+    },
+    {
+      "name": "Catalog",
+      "description": "Catalog entries and schemas used for team membership updates."
     }
   ],
   "paths": {
-    "/users": {
+    "/v2/users": {
       "get": {
         "operationId": "listUsers",
         "summary": "List users",
@@ -66,7 +73,7 @@
         }
       }
     },
-    "/users/{id}": {
+    "/v2/users/{id}": {
       "get": {
         "operationId": "getUser",
         "summary": "Show a user",
@@ -106,7 +113,7 @@
         }
       }
     },
-    "/schedules": {
+    "/v2/schedules": {
       "get": {
         "operationId": "listSchedules",
         "summary": "List schedules",
@@ -137,6 +144,229 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v3/teams": {
+      "get": {
+        "operationId": "listTeams",
+        "tags": [
+          "Teams"
+        ],
+        "summary": "List teams",
+        "externalDocs": {
+          "url": "https://docs.incident.io/openapi/tags/teams-v3.json"
+        },
+        "x-rbac-scopes": [
+          "catalog_entries.view"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page_size",
+            "schema": {
+              "default": 25,
+              "format": "int64",
+              "maximum": 250,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsListResultV3"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v3/teams/{id}": {
+      "get": {
+        "operationId": "getTeam",
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Show a team and its members",
+        "externalDocs": {
+          "url": "https://docs.incident.io/openapi/tags/teams-v3.json"
+        },
+        "x-rbac-scopes": [
+          "catalog_entries.view"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsShowResultV3"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v3/catalog_entries/{id}": {
+      "get": {
+        "operationId": "getCatalogEntry",
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Read a user or team entry and its membership schema",
+        "externalDocs": {
+          "url": "https://docs.incident.io/openapi/tags/catalog-entries-v3.json"
+        },
+        "x-rbac-scopes": [
+          "catalog_entries.view"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogShowEntryResultV3"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v3/catalog_entries/actions/bulk_update": {
+      "post": {
+        "operationId": "bulkUpdateCatalogEntries",
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Update the membership attribute on a team entry",
+        "externalDocs": {
+          "url": "https://docs.incident.io/openapi/tags/catalog-entries-v3.json"
+        },
+        "x-rbac-scopes": [
+          "catalog_entries.update"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogBulkUpdateEntriesPayloadV3"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content response."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -464,6 +694,333 @@
           "id",
           "name"
         ]
+      },
+      "TeamsListResultV3": {
+        "type": "object",
+        "properties": {
+          "pagination_meta": {
+            "$ref": "#/components/schemas/PaginationMetaResultV3"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamV3"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams",
+          "pagination_meta"
+        ]
+      },
+      "PaginationMetaResultV3": {
+        "type": "object",
+        "properties": {
+          "after": {
+            "type": "string"
+          },
+          "page_size": {
+            "default": 25,
+            "format": "int64",
+            "maximum": 250,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page_size"
+        ]
+      },
+      "TeamV3": {
+        "type": "object",
+        "properties": {
+          "catalog_entry": {
+            "$ref": "#/components/schemas/CatalogEntrySlimV3V3"
+          },
+          "id": {
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/UserV3"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "catalog_entry",
+          "members"
+        ]
+      },
+      "CatalogEntrySlimV3V3": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "UserV3": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "TeamsShowResultV3": {
+        "type": "object",
+        "properties": {
+          "team": {
+            "$ref": "#/components/schemas/TeamV3"
+          }
+        },
+        "required": [
+          "team"
+        ]
+      },
+      "CatalogTypeV3": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/CatalogTypeSchemaV3"
+          },
+          "type_name": {
+            "type": "string"
+          },
+          "use_name_as_identifier": {
+            "type": "boolean"
+          },
+          "is_team_type": {
+            "type": "boolean"
+          },
+          "is_editable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "type_name",
+          "schema",
+          "use_name_as_identifier",
+          "is_editable"
+        ]
+      },
+      "CatalogTypeSchemaV3": {
+        "type": "object",
+        "properties": {
+          "attributes": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogTypeAttributeV3"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "attributes"
+        ]
+      },
+      "CatalogTypeAttributeV3": {
+        "type": "object",
+        "properties": {
+          "array": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "",
+              "api",
+              "dashboard",
+              "external",
+              "internal",
+              "dynamic",
+              "backlink",
+              "path"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "backlink_attribute": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mode",
+          "type",
+          "array"
+        ]
+      },
+      "CatalogEntryV3": {
+        "type": "object",
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "attribute_values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CatalogEntryEngineParamBindingV3"
+            },
+            "type": "object"
+          },
+          "catalog_type_id": {
+            "type": "string"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rank": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "archived_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "catalog_type_id",
+          "name",
+          "aliases",
+          "rank",
+          "attribute_values"
+        ]
+      },
+      "CatalogEntryEngineParamBindingV3": {
+        "type": "object",
+        "properties": {
+          "array_value": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogEntryEngineParamBindingValueV3"
+            },
+            "type": "array"
+          }
+        }
+      },
+      "CatalogEntryEngineParamBindingValueV3": {
+        "type": "object",
+        "properties": {
+          "literal": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogShowEntryResultV3": {
+        "type": "object",
+        "properties": {
+          "catalog_entry": {
+            "$ref": "#/components/schemas/CatalogEntryV3"
+          },
+          "catalog_type": {
+            "$ref": "#/components/schemas/CatalogTypeV3"
+          }
+        },
+        "required": [
+          "catalog_type",
+          "catalog_entry"
+        ]
+      },
+      "CatalogBulkUpdateEntriesPayloadV3": {
+        "type": "object",
+        "properties": {
+          "catalog_type_id": {
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/PartialEntryPayloadV3"
+            },
+            "maxItems": 250,
+            "minItems": 1,
+            "type": "array"
+          },
+          "update_attributes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "catalog_type_id",
+          "entries"
+        ]
+      },
+      "PartialEntryPayloadV3": {
+        "type": "object",
+        "properties": {
+          "attribute_values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CatalogEngineParamBindingPayloadV3"
+            },
+            "type": "object"
+          },
+          "entry_id": {
+            "type": "string"
+          },
+          "rank": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entry_id",
+          "attribute_values"
+        ]
+      },
+      "CatalogEngineParamBindingPayloadV3": {
+        "type": "object",
+        "properties": {
+          "array_value": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogEngineParamBindingValuePayloadV3"
+            },
+            "type": "array"
+          }
+        }
+      },
+      "CatalogEngineParamBindingValuePayloadV3": {
+        "type": "object",
+        "properties": {
+          "literal": {
+            "type": "string"
+          }
+        }
       }
     }
   }

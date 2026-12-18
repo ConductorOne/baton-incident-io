@@ -103,6 +103,12 @@
           "isRequired": true
         }
       }
+    },
+    {
+      "name": "team-members-attribute-id",
+      "displayName": "Team members attribute ID",
+      "description": "Enable team membership sync and provisioning using the ID of the writable User array configured as the team's members attribute in incident.io.",
+      "stringField": {}
     }
   ],
   "displayName": "Incident.io",

@@ -12,19 +12,27 @@ import (
 )
 
 type IncidentIo struct {
+	TeamMembersAttributeID     string
 	apiClient                  *client.APIClient
+	skipTeamGrants             bool
 	skipBaseRoleResourceType   bool
 	skipCustomRoleResourceType bool
 }
 
 // ResourceSyncers returns a ResourceSyncerV2 for each resource type that should be synced from the upstream service.
 func (d *IncidentIo) ResourceSyncers(ctx context.Context) []connectorbuilder.ResourceSyncerV2 {
-	return []connectorbuilder.ResourceSyncerV2{
+	syncers := []connectorbuilder.ResourceSyncerV2{
 		NewUserBuilder(d.apiClient, d.skipBaseRoleResourceType, d.skipCustomRoleResourceType),
 		NewScheduleBuilder(d.apiClient),
 		NewBaseRoleBuilder(d.apiClient),
 		NewCustomRoleBuilder(d.apiClient),
 	}
+	if d.TeamMembersAttributeID != "" {
+		teams := NewTeamBuilder(d.apiClient, d.TeamMembersAttributeID)
+		teams.skipGrants = d.skipTeamGrants
+		syncers = append(syncers, teams)
+	}
+	return syncers
 }
 
 // Asset takes an input AssetRef and attempts to fetch it using the connector's authenticated http client
@@ -57,6 +65,7 @@ func New(ctx context.Context, accessToken string, opts *cli.ConnectorOpts) (*Inc
 
 	return &IncidentIo{
 		apiClient:                  apiClient,
+		skipTeamGrants:             opts != nil && !opts.WillSyncResourceType(userResourceType.Id),
 		skipBaseRoleResourceType:   skipBaseRoleResourceType,
 		skipCustomRoleResourceType: skipCustomRoleResourceType,
 	}, nil

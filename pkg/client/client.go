@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sync"
 
 	"github.com/conductorone/baton-sdk/pkg/annotations"
 	"github.com/conductorone/baton-sdk/pkg/uhttp"
@@ -13,14 +14,16 @@ import (
 )
 
 const (
-	baseDomain           = "https://api.incident.io/v2"
+	apiRoot              = "https://api.incident.io"
+	baseDomain           = apiRoot + "/v2"
 	getUsersEndpoint     = "/users"
 	getSchedulesEndpoint = "/schedules"
 )
 
 type APIClient struct {
-	apiToken string
-	wrapper  *uhttp.BaseHttpClient
+	apiToken     string
+	wrapper      *uhttp.BaseHttpClient
+	membershipMu sync.Mutex
 }
 
 // NewClient creates a new API client with the provided API token.
@@ -81,7 +84,7 @@ func (c *APIClient) ListUsers(ctx context.Context, options PageOptions) ([]User,
 
 // getResourcesFromAPI makes a GET request to the specified API endpoint.
 func (c *APIClient) getResourcesFromAPI(ctx context.Context, urlAddress string, res any, reqOptions ...ReqOpt) (annotations.Annotations, error) {
-	_, annotation, err := c.doRequest(ctx, http.MethodGet, urlAddress, &res, reqOptions...)
+	_, annotation, err := c.doRequest(ctx, http.MethodGet, urlAddress, res, nil, reqOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +93,7 @@ func (c *APIClient) getResourcesFromAPI(ctx context.Context, urlAddress string, 
 }
 
 // doRequest executes an HTTP request and processes the response.
-func (c *APIClient) doRequest(ctx context.Context, method, endpointUrl string, res any,
+func (c *APIClient) doRequest(ctx context.Context, method, endpointUrl string, res any, requestOptions []uhttp.RequestOption,
 	reqOptions ...ReqOpt) (http.Header, annotations.Annotations, error) {
 	logger := ctxzap.Extract(ctx)
 
@@ -109,7 +112,7 @@ func (c *APIClient) doRequest(ctx context.Context, method, endpointUrl string, r
 		uhttp.WithBearerToken(c.apiToken),
 	}
 
-	request, err := c.wrapper.NewRequest(ctx, method, urlAddress, options...)
+	request, err := c.wrapper.NewRequest(ctx, method, urlAddress, append(options, requestOptions...)...)
 	if err != nil {
 		logger.Error("failed to create request", zap.Error(err))
 		return nil, nil, err
@@ -147,7 +150,7 @@ func (c *APIClient) GetUser(ctx context.Context, userID string) (*User, error) {
 		return nil, err
 	}
 
-	_, _, err = c.doRequest(ctx, http.MethodGet, endpointURL, &res)
+	_, _, err = c.doRequest(ctx, http.MethodGet, endpointURL, &res, nil)
 	if err != nil {
 		l.Error("failed to get user", zap.Error(err))
 		return nil, err
