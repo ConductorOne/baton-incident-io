@@ -5,6 +5,7 @@ import "reflect"
 
 type IncidentIo struct {
 	Token string `mapstructure:"token"`
+	TeamMembersAttributeId string `mapstructure:"team-members-attribute-id"`
 }
 
 func (c *IncidentIo) findFieldByTag(tagValue string) (any, bool) {

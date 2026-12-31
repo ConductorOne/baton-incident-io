@@ -12,9 +12,14 @@ var (
 		field.WithIsSecret(true),
 		field.WithDisplayName("Personal access token"),
 	)
+	teamMembersAttributeField = field.StringField(
+		"team-members-attribute-id",
+		field.WithDisplayName("Team members attribute ID"),
+		field.WithDescription("Enable team membership sync and provisioning using the ID of the writable User array configured as the team's members attribute in incident.io."),
+	)
 )
 
-var configFields = []field.SchemaField{tokenField}
+var configFields = []field.SchemaField{tokenField, teamMembersAttributeField}
 
 //go:generate go run ./gen
 
